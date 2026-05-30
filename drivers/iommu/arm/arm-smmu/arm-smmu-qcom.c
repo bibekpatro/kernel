@@ -541,6 +541,15 @@ static void qcom_smmu_write_s2cr(struct arm_smmu_device *smmu, int idx)
 	u32 type = s2cr->type;
 	u32 reg;
 
+	dev_info(smmu->dev,
+		 "write_s2cr[%d]: smmu_base=0x%llx orig type=%u cbndx=%u privcfg=%u%s\n",
+		 idx, (u64)smmu->ioaddr, type, cbndx, s2cr->privcfg,
+		 smmu->smrs && smmu->smrs[idx].valid ?
+			" (SMR valid)" : "");
+	if (smmu->smrs && smmu->smrs[idx].valid)
+		dev_err(smmu->dev, "write_s2cr[%d]: SMR id=0x%x mask=0x%x\n",
+			 idx, smmu->smrs[idx].id, smmu->smrs[idx].mask);
+
 	if (qsmmu->bypass_quirk) {
 		if (type == S2CR_TYPE_BYPASS) {
 			/*
@@ -551,6 +560,9 @@ static void qcom_smmu_write_s2cr(struct arm_smmu_device *smmu, int idx)
 			 */
 			type = S2CR_TYPE_TRANS;
 			cbndx = qsmmu->bypass_cbndx;
+			dev_info(smmu->dev,
+				 "write_s2cr[%d]: bypass_quirk: BYPASS->TRANS cbndx=%u\n",
+				 idx, cbndx);
 		} else if (type == S2CR_TYPE_FAULT) {
 			/*
 			 * Firmware with quirky S2CR handling will ignore FAULT
@@ -559,13 +571,29 @@ static void qcom_smmu_write_s2cr(struct arm_smmu_device *smmu, int idx)
 			 */
 			type = S2CR_TYPE_BYPASS;
 			cbndx = 0xff;
+			dev_info(smmu->dev,
+				 "write_s2cr[%d]: bypass_quirk: FAULT->BYPASS cbndx=0xff\n",
+				 idx);
 		}
 	}
 
 	reg = FIELD_PREP(ARM_SMMU_S2CR_TYPE, type) |
 	      FIELD_PREP(ARM_SMMU_S2CR_CBNDX, cbndx) |
 	      FIELD_PREP(ARM_SMMU_S2CR_PRIVCFG, s2cr->privcfg);
+
+	dev_err(smmu->dev,
+		 "write_s2cr[%d]: off=0x%x phys=0x%llx val=0x%08x (type=%u cbndx=%u privcfg=%u)\n",
+		 idx, ARM_SMMU_GR0_S2CR(idx),
+		 (u64)smmu->ioaddr + ARM_SMMU_GR0_S2CR(idx),
+		 reg, type, cbndx, s2cr->privcfg);
+
 	arm_smmu_gr0_write(smmu, ARM_SMMU_GR0_S2CR(idx), reg);
+
+	dev_err(smmu->dev,
+		 "read_s2cr[%d]: off=0x%x phys=0x%llx val=0x%08x (type=%u cbndx=%u privcfg=%u)\n",
+		 idx, ARM_SMMU_GR0_S2CR(idx),
+		 (u64)smmu->ioaddr + ARM_SMMU_GR0_S2CR(idx),
+		 arm_smmu_gr0_read(smmu, ARM_SMMU_GR0_S2CR(idx)), type, cbndx, s2cr->privcfg);
 }
 
 static int qcom_smmu_def_domain_type(struct device *dev)
