@@ -33,6 +33,7 @@
 #include <linux/platform_device.h>
 #include <linux/pm_runtime.h>
 #include <linux/ratelimit.h>
+#include <linux/sched.h>
 #include <linux/slab.h>
 #include <linux/string_choices.h>
 
@@ -1732,6 +1733,54 @@ static void arm_smmu_device_reset(struct arm_smmu_device *smmu)
 	int i;
 	u32 reg;
 
+	if (of_device_is_compatible(smmu->dev->of_node, "qcom,adreno-smmu")) {
+		static const char * const rpm_states[] = {
+			"RPM_ACTIVE", "RPM_RESUMING",
+			"RPM_SUSPENDED", "RPM_SUSPENDING"
+		};
+		enum rpm_status status = smmu->dev->power.runtime_status;
+		/*
+		 * When dev->pm_domain is set, genpd powers the domain before
+		 * our resume callback fires (status=RPM_RESUMING), so the PD
+		 * is already active at that point too.
+		 */
+		bool pd_active = smmu->dev->pm_domain &&
+				 (pm_runtime_active(smmu->dev) ||
+				  status == RPM_RESUMING);
+
+		dev_err(smmu->dev,
+			"[reset] rpm_status=%s usage_count=%d pd_active=%d\n",
+			(status < ARRAY_SIZE(rpm_states)) ?
+				rpm_states[status] : "UNKNOWN",
+			atomic_read(&smmu->dev->power.usage_count),
+			pd_active);
+
+		/*
+		 * device_reset is called from either probe (before RPM is
+		 * enabled) or runtime_resume (RPM_ACTIVE or RPM_RESUMING).
+		 * Warn only for RPM_SUSPENDED or RPM_SUSPENDING — those
+		 * indicate the race that causes SError on register access.
+		 */
+		WARN(pm_runtime_enabled(smmu->dev) &&
+		     (status == RPM_SUSPENDED || status == RPM_SUSPENDING),
+		     "arm-smmu: device_reset called in unexpected RPM state %s\n",
+		     (status < ARRAY_SIZE(rpm_states)) ?
+			rpm_states[status] : "UNKNOWN");
+
+		for (i = 0; i < smmu->num_clks; i++) {
+			dev_err(smmu->dev,
+				"[reset] clk[%d] %s rate=%lu Hz\n",
+				i, smmu->clks[i].id,
+				clk_get_rate(smmu->clks[i].clk));
+		}
+
+		if (smmu->icc_path) {
+			dev_err(smmu->dev,
+				"[reset] icc_path=%s\n",
+				icc_get_name(smmu->icc_path));
+		}
+	}
+
 	/* clear global FSR */
 	reg = arm_smmu_gr0_read(smmu, ARM_SMMU_GR0_sGFSR);
 	arm_smmu_gr0_write(smmu, ARM_SMMU_GR0_sGFSR, reg);
@@ -2370,6 +2419,11 @@ static int __maybe_unused arm_smmu_runtime_resume(struct device *dev)
 	struct arm_smmu_device *smmu = dev_get_drvdata(dev);
 	int ret;
 
+	if (of_device_is_compatible(dev->of_node, "qcom,adreno-smmu"))
+		dev_err(dev, "[resume] pid=%d comm=%s cpu=%d\n",
+			current->pid, current->comm,
+			raw_smp_processor_id());
+
 	arm_smmu_icc_enable(smmu);
 
 	ret = clk_bulk_enable(smmu->num_clks, smmu->clks);
@@ -2386,6 +2440,13 @@ static int __maybe_unused arm_smmu_runtime_resume(struct device *dev)
 static int __maybe_unused arm_smmu_runtime_suspend(struct device *dev)
 {
 	struct arm_smmu_device *smmu = dev_get_drvdata(dev);
+
+	if (of_device_is_compatible(dev->of_node, "qcom,adreno-smmu"))
+		dev_err(dev, "[suspend] pid=%d comm=%s cpu=%d rpm_status=%d usage_count=%d\n",
+			current->pid, current->comm,
+			raw_smp_processor_id(),
+			dev->power.runtime_status,
+			atomic_read(&dev->power.usage_count));
 
 	clk_bulk_disable(smmu->num_clks, smmu->clks);
 	arm_smmu_icc_disable(smmu);
