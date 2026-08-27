@@ -10,6 +10,7 @@
 #include <linux/firmware/qcom/qcom_scm.h>
 #include <linux/platform_device.h>
 #include <linux/pm_runtime.h>
+#include <linux/sched.h>
 
 #include "arm-smmu.h"
 #include "arm-smmu-qcom.h"
@@ -205,11 +206,24 @@ static void qcom_adreno_smmu_set_prr_addr(const void *cookie, phys_addr_t page_a
 	struct arm_smmu_device *smmu = smmu_domain->smmu;
 	int ret;
 
+	dev_err(smmu->dev,
+		"[set_prr_addr] pid=%d comm=%s cpu=%d page_addr=%pa rpm_status=%d usage_count=%d\n",
+		current->pid, current->comm,
+		raw_smp_processor_id(),
+		&page_addr,
+		smmu->dev->power.runtime_status,
+		atomic_read(&smmu->dev->power.usage_count));
+
 	ret = pm_runtime_resume_and_get(smmu->dev);
 	if (ret < 0) {
 		dev_err(smmu->dev, "failed to get runtime PM: %d\n", ret);
 		return;
 	}
+
+	dev_err(smmu->dev,
+		"[set_prr_addr] after rpm_get: rpm_status=%d usage_count=%d\n",
+		smmu->dev->power.runtime_status,
+		atomic_read(&smmu->dev->power.usage_count));
 
 	writel_relaxed(lower_32_bits(page_addr),
 				smmu->base + ARM_SMMU_GFX_PRR_CFG_LADDR);
