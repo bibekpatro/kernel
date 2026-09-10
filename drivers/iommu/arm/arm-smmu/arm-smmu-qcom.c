@@ -129,6 +129,9 @@ static void qcom_adreno_smmu_get_fault_info(const void *cookie,
 	struct arm_smmu_cfg *cfg = &smmu_domain->cfg;
 	struct arm_smmu_device *smmu = smmu_domain->smmu;
 
+	dev_err(smmu->dev, "[priv] get_fault_info: enter cbndx=%d\n",
+		cfg->cbndx);
+
 	/*
 	 * A fault can only fire while the SMMU is active (GPU is issuing
 	 * transactions). Use get_if_active so that if by a rare race the
@@ -149,6 +152,10 @@ static void qcom_adreno_smmu_get_fault_info(const void *cookie,
 	info->ttbr0 = arm_smmu_cb_readq(smmu, cfg->cbndx, ARM_SMMU_CB_TTBR0);
 	info->contextidr = arm_smmu_cb_read(smmu, cfg->cbndx, ARM_SMMU_CB_CONTEXTIDR);
 
+	dev_err(smmu->dev,
+		"[priv] get_fault_info: exit fsr=0x%08x far=0x%llx fsynr0=0x%08x\n",
+		info->fsr, info->far, info->fsynr0);
+
 	pm_runtime_put_autosuspend(smmu->dev);
 }
 
@@ -161,6 +168,9 @@ static void qcom_adreno_smmu_set_stall(const void *cookie, bool enabled)
 	u32 mask = BIT(cfg->cbndx);
 	bool stall_changed = !!(qsmmu->stall_enabled & mask) != enabled;
 	unsigned long flags;
+
+	dev_err(smmu->dev, "[priv] set_stall: enter enabled=%d cbndx=%d stall_changed=%d\n",
+		enabled, cfg->cbndx, stall_changed);
 
 	if (enabled)
 		qsmmu->stall_enabled |= mask;
@@ -189,6 +199,8 @@ static void qcom_adreno_smmu_set_stall(const void *cookie, bool enabled)
 
 		pm_runtime_put_autosuspend(smmu->dev);
 	}
+	dev_err(smmu->dev, "[priv] set_stall: exit stall_enabled=0x%x\n",
+		qsmmu->stall_enabled);
 }
 
 static void qcom_adreno_smmu_set_prr_bit(const void *cookie, bool set)
@@ -198,6 +210,9 @@ static void qcom_adreno_smmu_set_prr_bit(const void *cookie, bool set)
 	struct arm_smmu_cfg *cfg = &smmu_domain->cfg;
 	u32 reg = 0;
 	int ret;
+
+	dev_err(smmu->dev, "[priv] set_prr_bit: enter set=%d cbndx=%d\n",
+		set, cfg->cbndx);
 
 	ret = pm_runtime_resume_and_get(smmu->dev);
 	if (ret < 0) {
@@ -210,6 +225,7 @@ static void qcom_adreno_smmu_set_prr_bit(const void *cookie, bool set)
 	if (set)
 		reg |= FIELD_PREP(GFX_ACTLR_PRR, 1);
 	arm_smmu_cb_write(smmu, cfg->cbndx, ARM_SMMU_CB_ACTLR, reg);
+	dev_err(smmu->dev, "[priv] set_prr_bit: exit ACTLR=0x%08x\n", reg);
 	pm_runtime_put_autosuspend(smmu->dev);
 }
 
@@ -218,6 +234,12 @@ static void qcom_adreno_smmu_set_prr_addr(const void *cookie, phys_addr_t page_a
 	struct arm_smmu_domain *smmu_domain = (void *)cookie;
 	struct arm_smmu_device *smmu = smmu_domain->smmu;
 	int ret;
+
+	dev_err(smmu->dev,
+		"[priv] set_prr_addr: enter pid=%d comm=%s cpu=%d page_addr=%pa rpm_status=%d usage_count=%d\n",
+		current->pid, current->comm, raw_smp_processor_id(),
+		&page_addr, smmu->dev->power.runtime_status,
+		atomic_read(&smmu->dev->power.usage_count));
 
 	ret = pm_runtime_resume_and_get(smmu->dev);
 	if (ret < 0) {
@@ -229,6 +251,8 @@ static void qcom_adreno_smmu_set_prr_addr(const void *cookie, phys_addr_t page_a
 				smmu->base + ARM_SMMU_GFX_PRR_CFG_LADDR);
 	writel_relaxed(upper_32_bits(page_addr),
 				smmu->base + ARM_SMMU_GFX_PRR_CFG_UADDR);
+	dev_err(smmu->dev, "[priv] set_prr_addr: exit page_addr=%pa\n",
+		&page_addr);
 	pm_runtime_put_autosuspend(smmu->dev);
 }
 
@@ -259,6 +283,10 @@ static const struct io_pgtable_cfg *qcom_adreno_smmu_get_ttbr1_cfg(
 	struct arm_smmu_domain *smmu_domain = (void *)cookie;
 	struct io_pgtable *pgtable =
 		io_pgtable_ops_to_pgtable(smmu_domain->pgtbl_ops);
+
+	dev_err(smmu_domain->smmu->dev, "[priv] get_ttbr1_cfg: enter\n");
+	dev_err(smmu_domain->smmu->dev, "[priv] get_ttbr1_cfg: exit cfg=%p\n",
+		&pgtable->cfg);
 	return &pgtable->cfg;
 }
 
@@ -276,6 +304,10 @@ static int qcom_adreno_smmu_set_ttbr0_cfg(const void *cookie,
 	struct arm_smmu_cfg *cfg = &smmu_domain->cfg;
 	struct arm_smmu_cb *cb = &smmu_domain->smmu->cbs[cfg->cbndx];
 	int ret;
+
+	dev_err(smmu_domain->smmu->dev,
+		"[priv] set_ttbr0_cfg: enter pgtbl_cfg=%s\n",
+		pgtbl_cfg ? "non-NULL (enable TTBR0)" : "NULL (disable TTBR0)");
 
 	/* The domain must have split pagetables already enabled */
 	if (cb->tcr[0] & ARM_SMMU_TCR_EPD1)
@@ -315,6 +347,7 @@ static int qcom_adreno_smmu_set_ttbr0_cfg(const void *cookie,
 
 	pm_runtime_put_autosuspend(smmu_domain->smmu->dev);
 
+	dev_err(smmu_domain->smmu->dev, "[priv] set_ttbr0_cfg: exit ret=0\n");
 	return 0;
 }
 
