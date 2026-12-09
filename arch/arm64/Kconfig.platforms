@@ -366,6 +366,12 @@ config ARCH_SEATTLE
 	help
 	  This enables support for AMD Seattle SOC Family
 
+config ARCH_SECA
+	tristate "Qualcomm Technologies, Inc. Seca"
+	depends on ARCH_QCOM
+	help
+	  This enables support for the Qualcomm Technologies, Inc. Seca SoC.
+
 config ARCH_INTEL_SOCFPGA
 	bool "Intel's SoCFPGA ARMv8 Families"
 	select ALTERA_ERRATUM_AGILEX5_2_1_23
