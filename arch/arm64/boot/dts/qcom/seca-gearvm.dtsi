@@ -2022,8 +2022,8 @@
 		reg = <0x0 0x08900000 0x0 0xf4200>;
 		clocks = <&bi_tcxo_div2>,
 			 <&sleep_clk>,
-			 <0>,
-			 <0>;
+			 <&usb_1_qmpphy QMP_USB43DP_USB3_PIPE_CLK>,
+			 <&usb_0_qmpphy QMP_USB43DP_USB3_PIPE_CLK>;
 		power-domains = <&rpmhpd RPMHPD_CX>;
 		#clock-cells = <1>;
 		#reset-cells = <1>;
