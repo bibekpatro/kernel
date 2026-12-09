@@ -2029,6 +2029,10 @@ static const struct of_device_id __maybe_unused rpmh_regulator_match_table[] = {
 		.data = pm8998_vreg_data,
 	},
 	{
+		.compatible = "qcom,pmau0101-rpmh-regulators",
+		.data = pmm8654au_vreg_data,
+	},
+	{
 		.compatible = "qcom,pmau0102-rpmh-regulators",
 		.data = pmau0102_vreg_data,
 	},
