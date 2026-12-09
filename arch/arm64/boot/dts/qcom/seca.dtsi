@@ -10,6 +10,7 @@
 #include <dt-bindings/soc/qcom,rpmh-rsc.h>
 #include <dt-bindings/spmi/spmi.h>
 #include <dt-bindings/clock/qcom,seca-negcc.h>
+#include <dt-bindings/clock/qcom,seca-tcsrcc.h>
 #include <dt-bindings/phy/phy-qcom-qmp.h>
 
 / {
@@ -2257,6 +2258,36 @@
 					};
 				};
 			};
+		};
+
+		usb_0_hsphy: phy@88ea000 {
+			compatible = "qcom,seca-snps-eusb2-phy",
+				     "qcom,sm8550-snps-eusb2-phy";
+			reg = <0 0x088ea000 0 0x154>;
+
+			clocks = <&tcsrcc TCSR_USB2_0_CLKREF_EN>;
+			clock-names = "ref";
+
+			resets = <&negcc NE_GCC_QUSB2PHY_PRIM_BCR>;
+
+			#phy-cells = <0>;
+
+			status = "disabled";
+		};
+
+		usb_1_hsphy: phy@88eb000 {
+			compatible = "qcom,seca-snps-eusb2-phy",
+				     "qcom,sm8550-snps-eusb2-phy";
+			reg = <0 0x088eb000 0 0x154>;
+
+			clocks = <&tcsrcc TCSR_USB2_1_CLKREF_EN>;
+			clock-names = "ref";
+
+			resets = <&negcc NE_GCC_QUSB2PHY_SEC_BCR>;
+
+			#phy-cells = <0>;
+
+			status = "disabled";
 		};
 
 	};
