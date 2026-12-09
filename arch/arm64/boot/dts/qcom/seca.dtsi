@@ -2196,6 +2196,7 @@
 					reg = <1>;
 
 					usb_0_qmpphy_usb_ss_in: endpoint {
+						remote-endpoint = <&usb_0_dwc3_ss>;
 					};
 				};
 
@@ -2248,6 +2249,7 @@
 					reg = <1>;
 
 					usb_1_qmpphy_usb_ss_in: endpoint {
+						remote-endpoint = <&usb_1_dwc3_ss>;
 					};
 				};
 
@@ -2288,6 +2290,128 @@
 			#phy-cells = <0>;
 
 			status = "disabled";
+		};
+
+		usb_0: usb@a600000 {
+			compatible = "qcom,seca-dwc3", "qcom,snps-dwc3";
+			reg = <0 0x0a600000 0 0xfc100>;
+
+			clocks = <&negcc NE_GCC_CNOC_USB3_PRIM_AXI_CLK>,
+				 <&negcc NE_GCC_USB31_PRIM_MASTER_CLK>,
+				 <&negcc NE_GCC_AGGRE_NOC_USB3_PRIM_AXI_CLK>,
+				 <&negcc NE_GCC_USB31_PRIM_SLEEP_CLK>,
+				 <&negcc NE_GCC_USB31_PRIM_MOCK_UTMI_CLK>,
+				 <&tcsrcc TCSR_USB3_0_CLKREF_EN>;
+			clock-names = "cfg_noc", "core", "iface", "sleep", "mock_utmi", "xo";
+
+			assigned-clocks = <&negcc NE_GCC_USB31_PRIM_MOCK_UTMI_CLK>,
+					  <&negcc NE_GCC_USB31_PRIM_MASTER_CLK>;
+			assigned-clock-rates = <19200000>, <200000000>;
+
+			/* dwc_usb3, pwr_event, hs_phy_irq confirmed via IPCat irq map */
+			/* dp_hs_phy_irq, dm_hs_phy_irq, ss_phy_irq (PDC 17): GIC SPI numbers need PDC routing lookup */
+			interrupts = <GIC_SPI 133 IRQ_TYPE_LEVEL_HIGH>,
+				     <GIC_SPI 130 IRQ_TYPE_LEVEL_HIGH>,
+				     <GIC_SPI 131 IRQ_TYPE_LEVEL_HIGH>,
+				     <GIC_SPI 0 IRQ_TYPE_EDGE_BOTH>, /* TODO: dp_hs_phy_irq */
+				     <GIC_SPI 0 IRQ_TYPE_EDGE_BOTH>, /* TODO: dm_hs_phy_irq */
+				     <GIC_SPI 0 IRQ_TYPE_LEVEL_HIGH>; /* TODO: ss_phy_irq (PDC 17) */
+			interrupt-names = "dwc_usb3", "pwr_event", "hs_phy_irq",
+					  "dp_hs_phy_irq", "dm_hs_phy_irq", "ss_phy_irq";
+
+			power-domains = <&negcc NE_GCC_USB31_PRIM_GDSC>;
+
+			resets = <&negcc NE_GCC_USB31_PRIM_BCR>;
+
+			interconnects = <&aggre1_noc MASTER_USB3_0 0 &mc_virt SLAVE_EBI1 0>,
+					<&hscnoc MASTER_APPSS_PROC 0 &config_noc SLAVE_USB3_0 0>;
+			interconnect-names = "usb-ddr", "apps-usb";
+
+			iommus = <&apps_smmu_0 0x0 0>; /* TODO: USB3_0 SMMU SID — lookup from SMMU aperture spec */
+
+			dma-coherent;
+
+			snps,dis_u2_susphy_quirk;
+			snps,dis_enblslpm_quirk;
+
+			phys = <&usb_0_hsphy>, <&usb_0_qmpphy QMP_USB43DP_USB3_PHY>;
+			phy-names = "usb2-phy", "usb3-phy";
+
+			status = "disabled";
+
+			ports {
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				port@0 {
+					reg = <0>;
+
+					usb_0_dwc3_ss: endpoint {
+						remote-endpoint = <&usb_0_qmpphy_usb_ss_in>;
+					};
+				};
+			};
+		};
+
+		usb_1: usb@a400000 {
+			compatible = "qcom,seca-dwc3", "qcom,snps-dwc3";
+			reg = <0 0x0a400000 0 0xfc100>;
+
+			clocks = <&negcc NE_GCC_CNOC_USB3_SEC_AXI_CLK>,
+				 <&negcc NE_GCC_USB31_SEC_MASTER_CLK>,
+				 <&negcc NE_GCC_AGGRE_NOC_USB3_SEC_AXI_CLK>,
+				 <&negcc NE_GCC_USB31_SEC_SLEEP_CLK>,
+				 <&negcc NE_GCC_USB31_SEC_MOCK_UTMI_CLK>,
+				 <&tcsrcc TCSR_USB3_1_CLKREF_EN>;
+			clock-names = "cfg_noc", "core", "iface", "sleep", "mock_utmi", "xo";
+
+			assigned-clocks = <&negcc NE_GCC_USB31_SEC_MOCK_UTMI_CLK>,
+					  <&negcc NE_GCC_USB31_SEC_MASTER_CLK>;
+			assigned-clock-rates = <19200000>, <200000000>;
+
+			/* dwc_usb3, pwr_event, hs_phy_irq confirmed via IPCat irq map */
+			/* dp_hs_phy_irq, dm_hs_phy_irq, ss_phy_irq (PDC 41): GIC SPI numbers need PDC routing lookup */
+			interrupts = <GIC_SPI 917 IRQ_TYPE_LEVEL_HIGH>,
+				     <GIC_SPI 918 IRQ_TYPE_LEVEL_HIGH>,
+				     <GIC_SPI 919 IRQ_TYPE_LEVEL_HIGH>,
+				     <GIC_SPI 0 IRQ_TYPE_EDGE_BOTH>, /* TODO: dp_hs_phy_irq */
+				     <GIC_SPI 0 IRQ_TYPE_EDGE_BOTH>, /* TODO: dm_hs_phy_irq */
+				     <GIC_SPI 0 IRQ_TYPE_LEVEL_HIGH>; /* TODO: ss_phy_irq (PDC 41) */
+			interrupt-names = "dwc_usb3", "pwr_event", "hs_phy_irq",
+					  "dp_hs_phy_irq", "dm_hs_phy_irq", "ss_phy_irq";
+
+			power-domains = <&negcc NE_GCC_USB31_SEC_GDSC>;
+
+			resets = <&negcc NE_GCC_USB31_SEC_BCR>;
+
+			interconnects = <&aggre1_noc MASTER_USB3_1 0 &mc_virt SLAVE_EBI1 0>,
+					<&hscnoc MASTER_APPSS_PROC 0 &config_noc SLAVE_USB3_1 0>;
+			interconnect-names = "usb-ddr", "apps-usb";
+
+			iommus = <&apps_smmu_0 0x0 0>; /* TODO: USB3_1 SMMU SID — lookup from SMMU aperture spec */
+
+			dma-coherent;
+
+			snps,dis_u2_susphy_quirk;
+			snps,dis_enblslpm_quirk;
+
+			phys = <&usb_1_hsphy>, <&usb_1_qmpphy QMP_USB43DP_USB3_PHY>;
+			phy-names = "usb2-phy", "usb3-phy";
+
+			status = "disabled";
+
+			ports {
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				port@0 {
+					reg = <0>;
+
+					usb_1_dwc3_ss: endpoint {
+						remote-endpoint = <&usb_1_qmpphy_usb_ss_in>;
+					};
+				};
+			};
 		};
 
 	};
