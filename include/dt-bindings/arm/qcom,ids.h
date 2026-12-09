@@ -319,6 +319,7 @@
 #define QCOM_ID_IPQ9630			779
 #define QCOM_ID_IPQ9640			780
 #define QCOM_ID_IPQ9670			781
+#define QCOM_ID_QAM8787P		742
 
 /*
  * The board type and revision information, used by Qualcomm bootloaders and
