@@ -6,6 +6,7 @@
 #include <dt-bindings/interrupt-controller/arm-gic.h>
 #include <dt-bindings/interconnect/qcom,seca-rpmh.h>
 #include <dt-bindings/interconnect/qcom,icc.h>
+#include <dt-bindings/mailbox/qcom-ipcc.h>
 #include <dt-bindings/soc/qcom,rpmh-rsc.h>
 
 / {
@@ -1397,7 +1398,7 @@
 			reg = <0x0 0x01f60000 0x0 0xa0000>;
 		};
 
-		mailbox@9007000 {
+		ipcc: mailbox@9007000 {
 			compatible = "qcom,seca-ipcc", "qcom,ipcc";
 			reg = <0x0 0x09007000 0x0 0x1000>;
 			interrupts = <GIC_SPI 247 IRQ_TYPE_LEVEL_HIGH>;
